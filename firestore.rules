@@ -1,0 +1,99 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: products
+// Document ID: auto-generated
+// Fields:
+//   - title: string (required, 1-100 chars)
+//   - description: string (optional, 0-1000 chars)
+//   - price: number (required, positive)
+//   - currency: string (required, enum: USD, BDT, EUR, SAR)
+//   - image: string (required, valid URL)
+//   - category: string (required)
+//   - sellerId: string (required, matches auth.uid)
+//   - isAffiliate: bool (required)
+//   - affiliateSource: string (optional, enum: Amazon, AliExpress, Daraz)
+//   - affiliateUrl: string (optional, valid URL)
+//   - createdAt: number (required)
+//
+// Collection: users
+// Document ID: matches auth.uid
+// Fields:
+//   - uid: string (required, matches auth.uid)
+//   - email: string (required, valid email)
+//   - displayName: string (required)
+//   - role: string (required, enum: buyer, seller, admin)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProduct(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.price is number && data.price > 0 &&
+             data.currency in ['USD', 'BDT', 'EUR', 'SAR'] &&
+             isValidUrl(data.image) &&
+             data.category is string &&
+             data.sellerId == request.auth.uid &&
+             data.isAffiliate is bool &&
+             (!('affiliateSource' in data) || data.affiliateSource in ['Amazon', 'AliExpress', 'Daraz']) &&
+             (!('affiliateUrl' in data) || isValidUrl(data.affiliateUrl)) &&
+             data.createdAt is number;
+    }
+
+    function isValidUser(data) {
+      return data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.displayName is string && data.displayName.size() > 0 &&
+             data.role in ['buyer', 'seller', 'admin'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /products/{productId} {
+      allow read: if true; // Products are public
+      allow create: if isAuthenticated() && isValidProduct(request.resource.data) && hasOnlyAllowedFields(['title', 'description', 'price', 'currency', 'image', 'category', 'sellerId', 'isAffiliate', 'affiliateSource', 'affiliateUrl', 'createdAt']);
+      allow update: if isAuthenticated() && isOwner(resource.data.sellerId) && isValidProduct(request.resource.data) && hasOnlyAllowedFields(['title', 'description', 'price', 'currency', 'image', 'category', 'sellerId', 'isAffiliate', 'affiliateSource', 'affiliateUrl', 'createdAt']);
+      allow delete: if isAuthenticated() && isOwner(resource.data.sellerId);
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId); // PII protection
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && hasOnlyAllowedFields(['uid', 'email', 'displayName', 'role']);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role && hasOnlyAllowedFields(['uid', 'email', 'displayName', 'role']);
+    }
+  }
+}

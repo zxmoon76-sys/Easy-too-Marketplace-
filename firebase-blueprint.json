@@ -1,0 +1,45 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A product listed in the marketplace",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Product title" },
+        "description": { "type": "string", "description": "Product description" },
+        "price": { "type": "number", "description": "Product price" },
+        "currency": { "type": "string", "enum": ["USD", "BDT", "EUR", "SAR"] },
+        "image": { "type": "string", "description": "Product image URL" },
+        "category": { "type": "string", "description": "Product category" },
+        "sellerId": { "type": "string", "description": "UID of the seller" },
+        "isAffiliate": { "type": "boolean", "description": "Whether it is an affiliate product" },
+        "affiliateSource": { "type": "string", "enum": ["Amazon", "AliExpress", "Daraz"] },
+        "affiliateUrl": { "type": "string", "description": "Affiliate link" },
+        "createdAt": { "type": "number", "description": "Timestamp" }
+      },
+      "required": ["title", "price", "currency", "sellerId", "isAffiliate", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["buyer", "seller", "admin"] }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of products"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Collection of user profiles"
+    }
+  }
+}
